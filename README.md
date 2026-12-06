@@ -1,64 +1,45 @@
-# TECH 07 Next.js Migration
+# TECH 07
 
-Analyze the existing TECH 07 GitHub repository and migrate the complete application to Next.js App Router with TypeScript.
+Mobile and laptop repairs and electronics catalogue for Sonu Negi’s shop at Gaur City Center. The application uses Next.js App Router, TypeScript, MongoDB and ImageKit. Storefront and administrator forms use Next.js Server Actions. No separate application server or writable runtime filesystem is required.
 
-Preserve the existing branding, page designs, animations, responsive layouts, product catalogue, admin panel and database records.
+## Local setup
 
-Requirements:
+1. Install Node.js 22.18 or later, npm and access to a MongoDB deployment.
+2. Run `npm ci`. Copy `.env.example` to `.env.local` and fill in the connection details.
+3. Run `npm run migrate` to create the MongoDB indexes. Run `npm run seed` to add the sample catalogue and services. The seed never overwrites an existing record with the same key.
+4. Set a private `ADMIN_EMAIL` and unique `ADMIN_PASSWORD` of at least 14 characters in `.env.local` or the local process environment. Run `npm run admin:create` against the intended database. Remove the two onboarding variables when finished. Existing administrator credentials are preserved on re-run.
+5. Run `npm run dev`, open the public site and sign in at `/admin/login`.
 
-Use Next.js App Router with React Server Components where appropriate.
+A local MongoDB instance can use `mongodb://127.0.0.1:27017`. To connect Atlas, create a separate database and application account with read and write access to that database. Configure Atlas network access for the actual Vercel egress or use the connectivity options available on your Atlas and Vercel plans. Use the Atlas `mongodb+srv://` connection string as `MONGODB_URI`. Keep setup and QA data in separate databases.
 
-Convert existing public routes into Next.js pages.
+With no MongoDB URI, the storefront displays bundled sample entries and forms report that submissions and login are unavailable. A configured database is the source of truth for all storefront and admin content.
 
-Implement secure admin routes using server-side authorization.
+## ImageKit and catalogue setup
 
-Integrate Supabase PostgreSQL, Supabase Auth and Supabase Storage.
+- Use your standard `https://ik.imagekit.io/<id>` endpoint and set `IMAGEKIT_URL_ENDPOINT` and `IMAGEKIT_PRIVATE_KEY` server-side.
+- Catalogue, service and logo uploads go into `/tech07/catalogue`. Upload the approved transparent TECH 07 logo in **Media**, then select it in **Settings**. The bundled branding is a text fallback.
+- Product photos can be uploaded from individual product forms or selected from the existing media library. Use photos approved for the exact product. The demo catalogue shows a photo placeholder until an image is uploaded.
+- Repair photos go into `/tech07/repair-private` with ImageKit’s private-file flag. Staff open them through an admin-only route that issues a two-minute signed link. Use a dedicated ImageKit account with no unsigned named transformations that can serve private assets. Confirm that the unsigned repair photo URL returns an access error before launch. Keep these links within the team.
+- The server accepts JPEG, PNG and WebP, strips image metadata through re-encoding, and limits each file to 3.5 MB. Keep a multipart submission under 4 MB overall.
+- Use the admin CSV export as the import template. Import creates up to 200 new products at a time and rejects existing SKUs or slugs. Images, specifications and variants use JSON arrays in CSV. Media URLs must already be in the library. Empty price and stock values remain unconfirmed. Archived products can be restored as drafts.
+- Confirm the shop’s contact information, opening hours, website terms and privacy text before launch. Remove the demo flag only after the owner confirms each listing.
 
-Use Tailwind CSS and preserve the existing design system.
+## Vercel and a custom domain
 
-Implement server actions or route handlers for backend operations.
+1. Import the GitHub repository into Vercel with the Next.js preset and Node.js 22 or later.
+2. Set `MONGODB_URI`, `MONGODB_DB`, `IMAGEKIT_URL_ENDPOINT`, `IMAGEKIT_PRIVATE_KEY` and `SITE_URL` for the Production environment. Use separate preview credentials and a separate database. Leave onboarding credentials out of Vercel.
+3. Run migration, seed and first-admin creation from a trusted machine against the production database before serving the store.
+4. Set `SITE_URL` to the production HTTPS origin. Add your custom domain under Vercel project **Settings → Domains**. Use the DNS records Vercel shows for that domain and redeploy after adjusting `SITE_URL`.
+5. Check the deployment’s canonical URLs, sitemap, contact links, private attachments and administrator access with the account owner.
 
-Ensure public and private database access is correctly separated through RLS.
+## Persistence and security
 
-Use Next.js image optimization and SEO metadata.
+MongoDB collections hold products, services, brands, categories, settings, repairs, enquiries, media, administrator profiles, sessions, rate limits and activity. Products embed variants and image references. Repair status history and private notes are updated atomically with the repair record. MongoDB indexes enforce uniqueness and expire sessions and rate-limit records. The standalone MongoDB setup needs no replica-set transactions.
 
-Preserve all 20 catalogue records and existing database migrations.
+Passwords are salted and hashed with scrypt. The server stores hashes of random session tokens and checks the administrator role and session expiry on protected pages and actions. The admin export and repair image routes check authorization independently. Public submissions are validated and rate-limited, and mutations enforce same-origin requests. Private repair and enquiry records have no public read route. Business data and secrets stay on the server.
 
-Ensure serverless compatibility with Vercel.
+## Verification
 
-Remove obsolete framework configuration and unused dependencies after migration.
+Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The Playwright smoke test in `tests/storefront.mjs` uses a running app and a freshly seeded disposable MongoDB database. Set `QA_BASE_URL`, `QA_ADMIN_EMAIL` and `QA_ADMIN_PASSWORD` in the test process and run `node tests/storefront.mjs`. Install a Chromium runtime with `npx playwright install chromium` if needed. The script creates and archives a test product and leaves the synthetic repair and enquiry in the disposable database. ImageKit verification uses the owner’s configured service.
 
-Do not introduce Docker or a separate Express server.
-
-Add automated tests for authentication, authorization, product CRUD and repair booking.
-
-Run npm run lint, type checking, tests and npm run build.
-
-Fix all errors before completion.
-
-Update README.md and .env.example with deployment instructions.
-
-Work in the feature/nextjs-production branch.
-
-Do not unnecessarily redesign the application or remove existing functionality. Implement the migration autonomously and prepare a production-ready pull request.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/20543df0-6852-47d3-898c-a88d013ebfc4).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+The repair workbench photo is illustrative. It does not depict the shop or its staff. The legacy Lovable-managed schema files are independent of the current MongoDB setup.
