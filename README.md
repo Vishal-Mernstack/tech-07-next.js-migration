@@ -14,6 +14,14 @@ A local MongoDB instance can use `mongodb://127.0.0.1:27017`. To connect Atlas, 
 
 With no MongoDB URI, the storefront displays bundled sample entries and forms report that submissions and login are unavailable. A configured database is the source of truth for all storefront and admin content.
 
+## Administrator workspace
+
+Open `/admin/login` on your local or deployed site (for example, `https://your-domain.com/admin/login`). The `/admin` route redirects unauthenticated visitors there. There are no default credentials or public registration; create your first administrator using the onboarding command above.
+
+After signing in, the dashboard displays real catalogue and repair counts, quick actions, catalogue readiness checks and recent repairs/enquiries. The sidebar links to products, brands, categories, services, repairs, enquiries, media, settings and activity. Use the “View site” button to inspect the storefront without losing your place. Product changes are persisted in MongoDB and become visible to customers when published.
+
+If the login page reports that it is not configured, set the MongoDB environment variables and redeploy (or restart the local server), then create the administrator against that same database. Never add an administrator password or MongoDB connection string to Git.
+
 ## ImageKit and catalogue setup
 
 - Use your standard `https://ik.imagekit.io/<id>` endpoint and set `IMAGEKIT_URL_ENDPOINT` and `IMAGEKIT_PRIVATE_KEY` server-side.

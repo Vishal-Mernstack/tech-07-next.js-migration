@@ -32,7 +32,13 @@ export async function verifyOrigin() {
   const request = await headers();
   const origin = request.get("origin");
   const host = request.get("x-forwarded-host") || request.get("host");
-  return Boolean(origin && host && new URL(origin).host === host);
+  if (!origin || !host) return false;
+  try {
+    const parsed = new URL(origin);
+    return ["http:", "https:"].includes(parsed.protocol) && parsed.host === host;
+  } catch {
+    return false;
+  }
 }
 
 export async function limited(scope: string, maximum: number, minutes: number, identity = "") {

@@ -156,6 +156,23 @@ try {
   await staff.getByRole("button", { name: "Sign in" }).click();
   await staff.getByRole("heading", { name: "Dashboard" }).waitFor();
   await staff.getByRole("heading", { name: "Products by brand" }).waitFor();
+  await staff.getByRole("heading", { name: "Catalogue readiness" }).waitFor();
+  await staff.getByRole("heading", { name: "Recent repairs" }).waitFor();
+  await staff.getByRole("heading", { name: "Recent enquiries" }).waitFor();
+  await staff
+    .getByRole("region", { name: "Quick actions" })
+    .getByRole("link", { name: /Add product/ })
+    .click();
+  await staff.getByRole("heading", { name: "New product" }).waitFor();
+  await staff.goto("/admin");
+  await staff.setViewportSize({ width: 390, height: 844 });
+  await staff.getByRole("button", { name: "Toggle admin navigation" }).click();
+  await staff
+    .getByRole("navigation", { name: "Admin navigation" })
+    .getByRole("link", { name: "Dashboard" })
+    .click();
+  assert.ok(await staff.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await staff.setViewportSize({ width: 1280, height: 900 });
   await staff.getByRole("button", { name: "Toggle sidebar" }).click();
   await staff.getByRole("button", { name: "Toggle sidebar" }).click();
 

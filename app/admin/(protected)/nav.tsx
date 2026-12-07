@@ -35,7 +35,10 @@ export function AdminNav({ brand }: { brand: ReactNode }) {
   return (
     <aside className={"admin-sidebar" + (collapsed ? " collapsed" : "") + (open ? " open" : "")}>
       <div className="sidebar-heading">
-        {brand}
+        <div className="sidebar-brand">
+          {brand}
+          <small>ADMIN WORKSPACE</small>
+        </div>
         <button
           className="icon-button admin-desktop-toggle"
           aria-label="Toggle sidebar"
