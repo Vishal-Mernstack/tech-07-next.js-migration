@@ -7,7 +7,12 @@ import { hasDatabase, settings } from "@/lib/db";
 import { currentAdmin } from "@/lib/security";
 import { ActionForm } from "@/lib/form-ui";
 import { Brand } from "@/lib/store-ui";
-export default async function Login() {
+export default async function Login({
+  searchParams,
+}: {
+  searchParams: Promise<{ changed?: string }>;
+}) {
+  const { changed } = await searchParams;
   if (await currentAdmin()) redirect("/admin");
   const config = await settings().catch(() => defaultSettings);
   return (
@@ -26,6 +31,11 @@ export default async function Login() {
             Sign in to manage products, inventory, repair bookings and customer enquiries.
           </p>
         </div>
+        {changed === "1" && (
+          <p className="notice success" role="status">
+            Password changed. Sign in with your new password.
+          </p>
+        )}
         {!hasDatabase() ? (
           <p className="notice error" role="alert">
             Administrator sign-in is not configured yet. Contact the site administrator to complete

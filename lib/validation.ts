@@ -171,3 +171,14 @@ export const settingsSchema = z.object({
   seoTitle: required(130),
   seoDescription: required(300),
 }) satisfies z.ZodType<typeof defaultSettings>;
+
+export const passwordChangeSchema = z
+  .object({
+    current: z.string().min(1).max(256),
+    next: z.string().min(15).max(256),
+    confirm: z.string().min(15).max(256),
+  })
+  .refine((v) => v.next === v.confirm && v.current !== v.next, {
+    path: ["confirm"],
+    message: "New passwords must match and differ from the current password.",
+  });

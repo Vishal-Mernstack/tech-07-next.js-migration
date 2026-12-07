@@ -35,7 +35,13 @@ type Collections = {
   categories: { name: string } & Dated;
   settings: { key: "public"; values: Settings } & Dated;
   profiles: { email: string; passwordHash: string; role: "admin"; active: boolean } & Dated;
-  sessions: { hash: string; email: string; expiresAt: Date };
+  sessions: {
+    hash: string;
+    email: string;
+    expiresAt: Date;
+    lastSeenAt?: Date;
+    credentialVersion?: string;
+  };
   limits: { key: string; count: number; expiresAt: Date };
   media: { url: string; fileId: string; name: string; createdAt: Date };
   audit: { actor: string; action: string; target: string; createdAt: Date };

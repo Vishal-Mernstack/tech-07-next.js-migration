@@ -2,52 +2,66 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { collection, hasDatabase } from "./db";
-import { verifyPassword } from "./password";
+import { dummyPasswordHash, needsPasswordUpgrade, passwordHash, verifyPassword } from "./password";
+import {
+  absoluteSessionSeconds,
+  idleSessionSeconds,
+  isTrustedOrigin,
+  secureSessionCookie,
+} from "./security-policy";
+import { securityWarning } from "./audit";
 
-const sessionCookie = "tech07_admin";
-const ttl = 12 * 3600;
+const sessionCookie = () =>
+  secureSessionCookie(process.env) ? "__Host-tech07_admin" : "tech07_admin";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const fallbackHash = "0".repeat(32) + ":" + "0".repeat(128);
 
 export async function currentAdmin() {
-  const token = (await cookies()).get(sessionCookie)?.value;
+  const token = (await cookies()).get(sessionCookie())?.value;
   if (!hasDatabase() || !token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const now = new Date();
   const session = await (
     await collection("sessions")
-  ).findOne({ hash: digest(token), expiresAt: { $gt: new Date() } });
+  ).findOneAndUpdate(
+    {
+      hash: digest(token),
+      expiresAt: { $gt: now },
+      lastSeenAt: { $gt: new Date(now.getTime() - idleSessionSeconds * 1000) },
+    },
+    { $max: { lastSeenAt: now } },
+    { returnDocument: "after" },
+  );
   if (!session) return null;
   const admin = await (
     await collection("profiles")
-  ).findOne({ email: session.email, active: true, role: "admin" }, { projection: { email: 1 } });
-  return admin?.email ?? null;
+  ).findOne(
+    { email: session.email, active: true, role: "admin" },
+    { projection: { email: 1, passwordHash: 1 } },
+  );
+  return admin && session.credentialVersion === digest(admin.passwordHash) ? admin.email : null;
 }
 
 export async function requireAdmin() {
   const admin = await currentAdmin();
-  if (!admin) redirect("/admin/login");
+  if (!admin) {
+    securityWarning("admin_access_denied");
+    redirect("/admin/login");
+  }
   return admin;
 }
 
 export async function verifyOrigin() {
   const request = await headers();
-  const origin = request.get("origin");
-  const host = request.get("x-forwarded-host") || request.get("host");
-  if (!origin || !host) return false;
-  try {
-    const parsed = new URL(origin);
-    return ["http:", "https:"].includes(parsed.protocol) && parsed.host === host;
-  } catch {
-    return false;
-  }
+  const host = (process.env.VERCEL ? request.get("x-forwarded-host") : null) || request.get("host");
+  const trusted = isTrustedOrigin(request.get("origin"), host, process.env);
+  if (!trusted) securityWarning("origin_rejected");
+  return trusted;
 }
 
 export async function limited(scope: string, maximum: number, minutes: number, identity = "") {
   const request = await headers();
   const ip =
-    (request.get("x-vercel-forwarded-for") || request.get("x-forwarded-for"))
-      ?.split(",")
-      .at(0)
-      ?.trim() || "unknown";
+    (process.env.VERCEL ? request.get("x-vercel-forwarded-for") : null)?.split(",").at(0)?.trim() ||
+    "unknown";
   const length = minutes * 60_000;
   const window = Math.floor(Date.now() / length);
   const key = digest(scope + "|" + (identity || ip) + "|" + window);
@@ -72,30 +86,46 @@ export async function limited(scope: string, maximum: number, minutes: number, i
 
 export async function openSession(email: string, password: string) {
   const user = await (await collection("profiles")).findOne({ email, role: "admin", active: true });
-  const valid = await verifyPassword(password, user?.passwordHash ?? fallbackHash);
+  const saved = user?.passwordHash ?? dummyPasswordHash;
+  const valid = await verifyPassword(password, saved);
   if (!user || !valid) return false;
+  let credentialHash = saved;
+  if (needsPasswordUpgrade(saved)) {
+    credentialHash = await passwordHash(password);
+    const upgraded = await (
+      await collection("profiles")
+    ).updateOne(
+      { _id: user._id, passwordHash: saved, active: true, role: "admin" },
+      { $set: { passwordHash: credentialHash, updatedAt: new Date() } },
+    );
+    if (!upgraded.matchedCount) return false;
+  }
   const token = randomBytes(32).toString("hex");
   const jar = await cookies();
-  const previous = jar.get(sessionCookie)?.value;
+  const previous = jar.get(sessionCookie())?.value;
   if (previous) await (await collection("sessions")).deleteOne({ hash: digest(previous) });
   await (
     await collection("sessions")
-  ).insertOne({ hash: digest(token), email, expiresAt: new Date(Date.now() + ttl * 1000) });
-  jar.set(sessionCookie, token, {
+  ).insertOne({
+    hash: digest(token),
+    email,
+    expiresAt: new Date(Date.now() + absoluteSessionSeconds * 1000),
+    lastSeenAt: new Date(),
+    credentialVersion: digest(credentialHash),
+  });
+  jar.set(sessionCookie(), token, {
     httpOnly: true,
-    secure:
-      process.env.NODE_ENV === "production" &&
-      process.env.SITE_URL?.startsWith("http://localhost") !== true,
-    sameSite: "lax",
+    secure: secureSessionCookie(process.env),
+    sameSite: "strict",
     path: "/",
-    maxAge: ttl,
+    maxAge: absoluteSessionSeconds,
   });
   return true;
 }
 
 export async function closeSession() {
   const jar = await cookies();
-  const token = jar.get(sessionCookie)?.value;
+  const token = jar.get(sessionCookie())?.value;
   if (token) await (await collection("sessions")).deleteOne({ hash: digest(token) });
-  jar.delete(sessionCookie);
+  jar.delete(sessionCookie());
 }

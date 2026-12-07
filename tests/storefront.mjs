@@ -6,8 +6,8 @@ const baseURL = process.env.QA_BASE_URL || "http://localhost:3217";
 const email = process.env.QA_ADMIN_EMAIL;
 const password = process.env.QA_ADMIN_PASSWORD;
 assert.ok(
-  email && password,
-  "Set QA_ADMIN_EMAIL and QA_ADMIN_PASSWORD for the disposable test database.",
+  email && password && password.length >= 15,
+  "Set QA_ADMIN_EMAIL and QA_ADMIN_PASSWORD (at least 15 characters) for the disposable test database.",
 );
 const browser = await chromium.launch();
 const tag = Date.now();
@@ -186,6 +186,7 @@ try {
     ["media", "Media library"],
     ["settings", "Website settings"],
     ["activity", "Activity"],
+    ["security", "Security"],
   ]) {
     await staff
       .getByRole("navigation", { name: "Admin navigation" })
@@ -262,6 +263,31 @@ try {
   await staff.locator("summary").getByText("Resolved").waitFor();
   await staff.goto("/admin/activity");
   await staff.getByText("Updated enquiry", { exact: true }).first().waitFor();
+  await staff.goto("/admin/security");
+  await staff.getByRole("heading", { name: "Security", exact: true }).waitFor();
+  await staff.getByLabel("Current password").fill(password);
+  const rotatedPassword = password + "-rotated";
+  await staff.getByLabel("New password", { exact: true }).fill(rotatedPassword);
+  await staff.getByLabel("Confirm new password").fill(rotatedPassword);
+  staff.once("dialog", (dialog) => dialog.accept());
+  await staff.getByRole("button", { name: "Change password and sign out" }).click();
+  await staff.waitForURL("**/admin/login?changed=1");
+  assert.equal((await admin.request.get("/admin/products/export")).status(), 401);
+  await staff.getByLabel("Email").fill(email);
+  await staff.getByLabel("Password", { exact: true }).fill(rotatedPassword);
+  await staff.getByRole("button", { name: "Sign in" }).click();
+  await staff.waitForURL("**/admin");
+  await staff.goto("/admin/security");
+  await staff.getByLabel("Current password").fill(rotatedPassword);
+  await staff.getByLabel("New password", { exact: true }).fill(password);
+  await staff.getByLabel("Confirm new password").fill(password);
+  staff.once("dialog", (dialog) => dialog.accept());
+  await staff.getByRole("button", { name: "Change password and sign out" }).click();
+  await staff.waitForURL("**/admin/login?changed=1");
+  await staff.getByLabel("Email").fill(email);
+  await staff.getByLabel("Password", { exact: true }).fill(password);
+  await staff.getByRole("button", { name: "Sign in" }).click();
+  await staff.waitForURL("**/admin");
   await staff.getByRole("button", { name: "Sign out" }).click();
   await staff.waitForURL("**/admin/login");
   assert.equal((await admin.request.get("/admin/products/export")).status(), 401);

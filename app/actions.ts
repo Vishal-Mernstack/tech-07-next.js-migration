@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { collection, hasDatabase } from "@/lib/db";
 import { enquirySchema, loginSchema, repairSchema } from "@/lib/validation";
-import { closeSession, limited, openSession, verifyOrigin } from "@/lib/security";
+import { closeSession, currentAdmin, limited, openSession, verifyOrigin } from "@/lib/security";
 import { files, formValues } from "@/lib/form-data";
 import { removeImage, uploadImage } from "@/lib/media";
 import { digits } from "@/lib/links";
+import { recordAudit, securityWarning } from "@/lib/audit";
 import type { FormState } from "@/lib/form-state";
 
 export async function submitRequest(
@@ -100,14 +101,23 @@ export async function login(_: FormState, data: FormData): Promise<FormState> {
   if (!(await verifyOrigin())) return { error: "Reload the form and try again." };
   if (!hasDatabase()) return { error: "Administrator sign-in is unavailable." };
   try {
-    if (await limited("admin-login-ip", 12, 15))
+    if (await limited("admin-login-ip", 12, 15)) {
+      securityWarning("login_ip_throttled");
       return { error: "Too many sign-in attempts. Try again later." };
+    }
     const parsed = loginSchema.safeParse(formValues(data));
     if (!parsed.success) return { error: "Invalid email or password." };
     const { email, password } = parsed.data;
-    if (await limited("admin-login-account", 8, 15, email))
+    if (await limited("admin-login-account", 8, 15, email)) {
+      securityWarning("login_account_throttled");
       return { error: "Too many sign-in attempts. Try again later." };
-    if (!(await openSession(email, password))) return { error: "Invalid email or password." };
+    }
+    if (!(await openSession(email, password))) {
+      await recordAudit("Unauthenticated", "Failed administrator sign-in", "Authentication");
+      securityWarning("login_failed");
+      return { error: "Invalid email or password." };
+    }
+    await recordAudit(email, "Administrator signed in", "Authentication");
   } catch (error) {
     console.error(
       "Administrator sign-in failed",
@@ -119,6 +129,9 @@ export async function login(_: FormState, data: FormData): Promise<FormState> {
 }
 
 export async function logout() {
-  if (await verifyOrigin()) await closeSession();
+  if (!(await verifyOrigin())) redirect("/admin");
+  const actor = await currentAdmin();
+  await closeSession();
+  if (actor) await recordAudit(actor, "Administrator signed out", "Authentication");
   redirect("/admin/login");
 }

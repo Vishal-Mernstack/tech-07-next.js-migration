@@ -11,6 +11,7 @@ import {
   Menu,
   Package,
   Settings,
+  ShieldCheck,
   Tags,
   Wrench,
   ClipboardList,
@@ -26,6 +27,7 @@ const links = [
   ["Enquiries", "/admin/enquiries", Inbox],
   ["Media", "/admin/media", Image],
   ["Settings", "/admin/settings", Settings],
+  ["Security", "/admin/security", ShieldCheck],
   ["Activity", "/admin/activity", Activity],
 ] as const;
 export function AdminNav({ brand }: { brand: ReactNode }) {
@@ -63,6 +65,7 @@ export function AdminNav({ brand }: { brand: ReactNode }) {
             <Link
               key={href}
               href={href}
+              prefetch={false}
               aria-label={label}
               aria-current={selected ? "page" : undefined}
               title={label}
