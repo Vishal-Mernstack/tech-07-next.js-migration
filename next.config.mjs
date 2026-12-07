@@ -5,6 +5,7 @@ const config = {
   images: {
     remotePatterns: [{ protocol: "https", hostname: "ik.imagekit.io", pathname: "/**" }],
     dangerouslyAllowLocalIP: false,
+    maximumRedirects: 0,
   },
   async headers() {
     return [
@@ -26,6 +27,7 @@ const config = {
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
     ];

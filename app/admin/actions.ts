@@ -13,8 +13,11 @@ import {
   serviceSchema,
   settingsSchema,
   taxonomySchema,
+  passwordChangeSchema,
 } from "@/lib/validation";
-import { requireAdmin, verifyOrigin } from "@/lib/security";
+import { closeSession, limited, requireAdmin, verifyOrigin } from "@/lib/security";
+import { recordAudit as record, securityWarning } from "@/lib/audit";
+import { passwordHash, verifyPassword } from "@/lib/password";
 import { files, field, formNumber, formValues } from "@/lib/form-data";
 import { parseProducts } from "@/lib/csv";
 import { removeImage, uploadImage } from "@/lib/media";
@@ -24,13 +27,6 @@ class InputError extends Error {}
 function id(value: string) {
   if (!ObjectId.isValid(value)) throw new InputError("Invalid record.");
   return new ObjectId(value);
-}
-async function record(actor: string, action: string, target: string) {
-  try {
-    await (await collection("audit")).insertOne({ actor, action, target, createdAt: new Date() });
-  } catch {
-    console.error("Failed to write administrator audit event", action, target);
-  }
 }
 
 async function change(
@@ -354,4 +350,44 @@ export async function addMedia(_: FormState, data: FormData) {
       message: uploads.length + " images uploaded.",
     };
   });
+}
+
+export async function changePassword(_: FormState, data: FormData): Promise<FormState> {
+  const actor = await requireAdmin();
+  if (!(await verifyOrigin())) return { error: "Reload the form and try again." };
+  try {
+    if (await limited("admin-password-change", 5, 15, actor)) {
+      securityWarning("password_change_throttled");
+      return { error: "Too many attempts. Try again later." };
+    }
+    const parsed = passwordChangeSchema.safeParse(formValues(data));
+    if (!parsed.success)
+      return {
+        error:
+          "Use matching new passwords of at least 15 characters, different from your current password.",
+      };
+    const profiles = await collection("profiles");
+    const admin = await profiles.findOne({ email: actor, active: true, role: "admin" });
+    if (!admin || !(await verifyPassword(parsed.data.current, admin.passwordHash))) {
+      await record(actor, "Failed password change", "Authentication");
+      return { error: "Current password is incorrect." };
+    }
+    const update = await profiles.updateOne(
+      { _id: admin._id, active: true, role: "admin", passwordHash: admin.passwordHash },
+      { $set: { passwordHash: await passwordHash(parsed.data.next), updatedAt: new Date() } },
+    );
+    if (!update.matchedCount) return { error: "Your account was changed. Sign in again." };
+    // Sessions are bound to credential hashes, so even if cleanup fails they cannot authorize requests.
+    try {
+      await (await collection("sessions")).deleteMany({ email: actor });
+    } catch {
+      securityWarning("session_cleanup_failed");
+    }
+    await closeSession().catch(() => securityWarning("session_close_failed"));
+    await record(actor, "Changed administrator password", "Authentication");
+  } catch {
+    securityWarning("password_change_unavailable");
+    return { error: "Unable to change password. Try again." };
+  }
+  redirect("/admin/login?changed=1");
 }

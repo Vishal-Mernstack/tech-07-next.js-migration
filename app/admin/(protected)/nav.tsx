@@ -11,6 +11,7 @@ import {
   Menu,
   Package,
   Settings,
+  ShieldCheck,
   Tags,
   Wrench,
   ClipboardList,
@@ -26,6 +27,7 @@ const links = [
   ["Enquiries", "/admin/enquiries", Inbox],
   ["Media", "/admin/media", Image],
   ["Settings", "/admin/settings", Settings],
+  ["Security", "/admin/security", ShieldCheck],
   ["Activity", "/admin/activity", Activity],
 ] as const;
 export function AdminNav({ brand }: { brand: ReactNode }) {
@@ -35,7 +37,10 @@ export function AdminNav({ brand }: { brand: ReactNode }) {
   return (
     <aside className={"admin-sidebar" + (collapsed ? " collapsed" : "") + (open ? " open" : "")}>
       <div className="sidebar-heading">
-        {brand}
+        <div className="sidebar-brand">
+          {brand}
+          <small>ADMIN WORKSPACE</small>
+        </div>
         <button
           className="icon-button admin-desktop-toggle"
           aria-label="Toggle sidebar"
@@ -60,6 +65,7 @@ export function AdminNav({ brand }: { brand: ReactNode }) {
             <Link
               key={href}
               href={href}
+              prefetch={false}
               aria-label={label}
               aria-current={selected ? "page" : undefined}
               title={label}

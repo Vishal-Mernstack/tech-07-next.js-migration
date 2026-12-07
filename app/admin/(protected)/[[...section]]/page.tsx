@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/security";
 import { queryValue, type Query } from "@/lib/catalogue";
+import { Security } from "../security";
 import { Dashboard } from "../dashboard";
 import { ProductEditor, Products } from "../products";
 import { Activity, Enquiries, Repairs } from "../requests";
@@ -36,6 +37,8 @@ export default async function Page({
           return <Media />;
         case "settings":
           return <Settings />;
+        case "security":
+          return <Security />;
         case "activity":
           return <Activity query={query} />;
       }

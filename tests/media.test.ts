@@ -52,6 +52,20 @@ test("ImageKit uses separate public and private folders, and signs private deliv
   assert.ok(signed.searchParams.has("ik-s"));
   assert.ok(Number(signed.searchParams.get("ik-t")) > Math.floor(Date.now() / 1000));
   assert.equal(privateImage("https://ik.imagekit.io/tech07-qa/tech07/catalogue/photo.webp"), "");
+  assert.equal(
+    privateImage("https://ik.imagekit.io/tech07-qa/tech07/repair-private/../catalogue/photo.webp"),
+    "",
+  );
+  assert.equal(
+    privateImage(
+      "https://ik.imagekit.io/tech07-qa/tech07/repair-private/photo.webp?unexpected=true",
+    ),
+    "",
+  );
+  await assert.rejects(
+    uploadImage(new File([new Uint8Array(raster)], "bad.webp", { type: "image/webp" })),
+    /could not be read/,
+  );
   await assert.rejects(
     uploadImage(new File(["not a photo"], "bad.png", { type: "image/png" })),
     /could not be read/,

@@ -58,7 +58,7 @@ try {
       email: process.env.ADMIN_EMAIL,
       password: process.env.ADMIN_PASSWORD,
     });
-    if (password.length < 14) throw new Error("Use a unique password of at least 14 characters.");
+    if (password.length < 15) throw new Error("Use a unique password of at least 15 characters.");
     const result = await db.collection("profiles").updateOne(
       { email },
       {

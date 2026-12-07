@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { LogOut, ExternalLink, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/actions";
 import { requireAdmin } from "@/lib/security";
 import { settings } from "@/lib/db";
@@ -11,12 +13,23 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <AdminNav brand={<Brand config={config} />} />
       <div className="admin-content">
         <header className="admin-top">
-          <span>{actor}</span>
-          <form action={logout}>
-            <button className="button outline small" type="submit">
-              Sign out
-            </button>
-          </form>
+          <div className="admin-identity">
+            <ShieldCheck size={19} />
+            <span>
+              <strong>Administrator</strong>
+              <small>{actor}</small>
+            </span>
+          </div>
+          <div className="admin-top-actions">
+            <Link className="button outline small" href="/" target="_blank" rel="noreferrer">
+              <ExternalLink size={16} /> <span>View site</span>
+            </Link>
+            <form action={logout}>
+              <button className="button outline small" type="submit">
+                <LogOut size={16} /> Sign out
+              </button>
+            </form>
+          </div>
         </header>
         <main id="admin-main" className="admin-main">
           {children}
